@@ -4,11 +4,11 @@ using System.Runtime.InteropServices;
 
 namespace TrafficRecord.Domain.Models
 {
-    internal class Cryptography
+    internal class Sha3_256Hasher
     {
         public sealed class Sha3256
         {
-            public string GetDigest(byte[] data)
+            public string ComputeHexDigest(byte[] data)
             {
                 string logIpAddr = string.Empty;
                 try

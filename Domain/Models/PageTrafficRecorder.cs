@@ -8,21 +8,21 @@ using TrafficRecord.Data;
 
 namespace TrafficRecord.Domain.Models;
 
-public sealed class PageTrafficLogging
+public sealed class PageTrafficRecorder
 {
     private IPAddress _ip;
     private ILogger<PageModel> _logger;
     private HttpContext _pageContext;
-    private Record _record;
+    private TrafficRecordQueue _trafficRecordQueue;
 
-    public PageTrafficLogging(PageModel thisPage, ILogger<PageModel> pageLogger, Record pageRecord, HttpContext context)
+    public PageTrafficRecorder(PageModel thisPage, ILogger<PageModel> pageLogger, TrafficRecordQueue pageTrafficRecordQueue, HttpContext context)
     {
         if(thisPage == null)
             throw new ArgumentNullException(nameof(thisPage));
 
         // Record IP address in log file format
         _logger = pageLogger ?? throw new ArgumentNullException(nameof(pageLogger));
-        _record = pageRecord ?? throw new ArgumentNullException(nameof(pageRecord));
+        _trafficRecordQueue = pageTrafficRecordQueue ?? throw new ArgumentNullException(nameof(pageTrafficRecordQueue));
         _pageContext = context ?? throw new ArgumentNullException(nameof(context));
         string cfIp = _pageContext.Request.Headers["CF-Connecting-IP"].ToString();
 
@@ -37,7 +37,7 @@ public sealed class PageTrafficLogging
         _logger.LogDebug($"RemoteIP:remotePort {_pageContext.Connection.RemoteIpAddress}:{_pageContext.Connection.RemotePort}");
         _logger.LogDebug($"LocalIP:localPort: {_pageContext.Connection.LocalIpAddress}:{_pageContext.Connection.LocalPort}");
 
-        LogFile.Create logFile;
+        LogFile.Writer logFile;
         string ipAddrHsh;
 
         if ( _ip.Equals(IPAddress.Parse("169.254.0.1") ))
@@ -45,10 +45,10 @@ public sealed class PageTrafficLogging
             _logger.LogError("RemoteIpAddress is null");
         }
 
-        logFile = Security.SetLogPageContext();
+        logFile = TrafficRecordFlow.SetLogPageContext();
         pageLogger.LogInformation($"{thisPage} log file created and {(logFile.IsNew ? "is new" : "exists")}.");
 
-        ipAddrHsh = Security.GetContextHashedIp(_ip);
+        ipAddrHsh = TrafficRecordFlow.GetContextHashedIp(_ip);
         if (String.IsNullOrWhiteSpace(ipAddrHsh))
         {
             logFile.WriteLog($"WARNING: {thisPage} Missing IP hash {DateTime.Now.ToShortTimeString()} \n");
@@ -62,7 +62,7 @@ public sealed class PageTrafficLogging
 
 
         // Record further to database collection
-        bool flowControl = Security.RecordPageContext(_pageContext ?? throw new InvalidOperationException(), _record, ipAddrHsh);
+        bool flowControl = TrafficRecordFlow.QueuePageContextRecord(_pageContext ?? throw new InvalidOperationException(), _trafficRecordQueue, ipAddrHsh);
         if (!flowControl)
         {
             pageLogger.LogError($"{thisPage} failed to record page context.");

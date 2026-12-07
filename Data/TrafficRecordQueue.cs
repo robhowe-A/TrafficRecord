@@ -6,26 +6,26 @@ using TrafficRecord.Models;
 
 namespace TrafficRecord.Data
 {
-    public class Record
+    public class TrafficRecordQueue
     {
         private static System.Collections.Concurrent.ConcurrentQueue<IpUserAgent> _additionsQueue = new();
 
         private static volatile bool _running = true;
 
-        private readonly ILogger<Record> _logger;
+        private readonly ILogger<TrafficRecordQueue> _logger;
 
-        public Record(ILogger<Record> logger)
+        public TrafficRecordQueue(ILogger<TrafficRecordQueue> logger)
         {
             _logger = logger;
         }
 
         private string SiteName { get; set; } = "www.randomwebbits.com";
 
-        public bool RecordContextIpHash(string endpoint, string ipAddrHsh, string browsersUserAgent)
+        public bool QueuePageRequest(string endpoint, string ipAddressHash, string browsersUserAgent)
         {
             IpUserAgent agent = new()
             {
-                IpAddressHash = ipAddrHsh,
+                IpAddressHash = ipAddressHash,
                 BrowsersUserAgent = browsersUserAgent,
                 Endpoint = endpoint
             };
@@ -34,15 +34,15 @@ namespace TrafficRecord.Data
             return true;
         }
 
-        private void ProcessRecordQueue()
+        private void DrainRecordQueue()
         {
             IpUserAgent? record;
             while (_additionsQueue.TryDequeue(result: out record))
                 if (record is not null)
-                    RecordIpHash(record).GetAwaiter();
+                    PersistQueuedRecord(record).GetAwaiter();
         }
 
-        private async Task<bool> RecordIpHash(IpUserAgent addition)
+        private async Task<bool> PersistQueuedRecord(IpUserAgent addition)
         {
             string ipAddrHsh = addition.IpAddressHash;
             string browsersUserAgent = addition.BrowsersUserAgent;
@@ -53,7 +53,7 @@ namespace TrafficRecord.Data
                 EntityEntry userAgent;
                 EntityEntry anonymousUser;
 
-                if (!CheckDatabaseConnection(ipAddrHsh, context)) return false;
+                if (!CanConnectToDatabase(ipAddrHsh, context)) return false;
 
                 userAgent = await AddOrUpdateUserAgent(browsersUserAgent, context);
                 var userAgentRecord = (User_Agent)userAgent.Entity;
@@ -184,7 +184,7 @@ namespace TrafficRecord.Data
             return userAgentEntity;
         }
 
-        private bool CheckDatabaseConnection(string ipAddrHsh, UserDataContext context)
+        private bool CanConnectToDatabase(string ipAddrHsh, UserDataContext context)
         {
             if (!context.Database.CanConnect())
             {
@@ -204,12 +204,12 @@ namespace TrafficRecord.Data
             _running = false;
         }
 
-        public void AwaitRecordDatabase()
+        public void RunRecordQueueLoop()
         {
 
             while (_running)
             {
-                ProcessRecordQueue();
+                DrainRecordQueue();
                 Thread.Sleep(40);
             }
 

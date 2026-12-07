@@ -4,13 +4,13 @@ namespace TrafficRecord.Domain
 {
     internal class LogFile
     {
-        internal sealed class Create : LogFile, IDisposable
+        internal sealed class Writer : LogFile, IDisposable
         {
             private FileStream? _fs;
             private StreamWriter? _sw;
 
             // Instantiate this object with appropriate flags to ensure directory creation
-            public Create(string dir, string path, bool createDirectory, bool createOnInstantiation)
+            public Writer(string dir, string path, bool createDirectory, bool createOnInstantiation)
             {
                 this.Dir = dir;
                 this.Path = path;

@@ -24,7 +24,7 @@ namespace TrafficRecord.Data
         public DbSet<Anonymous_User> Anonymous_User { get; set; }
         public DbSet<Accessed_By> Access_Record { get; set; }
 
-        public static void ConfigureDatabaseThreadContext(string siteName)
+        public static void StartDatabaseRecordingThread(string siteName)
         {
             if (string.IsNullOrWhiteSpace(siteName) || string.Equals(siteName, TrafficRecordSchemaName))
                 throw new ArgumentException("Site name cannot be null or empty.");
@@ -33,7 +33,7 @@ namespace TrafficRecord.Data
 
             try
             {
-                Thread userDataThread = new Thread(new ThreadStart(new Record(CreateRecordLogger()).AwaitRecordDatabase));
+                Thread userDataThread = new Thread(new ThreadStart(new TrafficRecordQueue(CreateRecordLogger()).RunRecordQueueLoop));
 
                 //UserDataThread.SetApartmentState(ApartmentState.STA); //Confirmed, Linux with error.
 
@@ -54,14 +54,14 @@ namespace TrafficRecord.Data
             }
 
 
-            ILogger<Record> CreateRecordLogger()
+            ILogger<TrafficRecordQueue> CreateRecordLogger()
             {
                 return LoggerFactory.Create(logger =>
                 {
                     logger.AddConsole();
                     logger.SetMinimumLevel(LogLevel.Information);
                     logger.AddDebug();
-                }).CreateLogger<Record>();
+                }).CreateLogger<TrafficRecordQueue>();
             }
         }
 

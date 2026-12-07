@@ -2,7 +2,7 @@
 
 namespace TrafficRecord.Domain
 {
-    public static class ProjectConfigurationBuilder
+    public static class PlatformPathResolver
     {
         public static bool IsAzurePlatformEnvironmentVariable()
         {
