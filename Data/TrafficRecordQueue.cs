@@ -216,6 +216,11 @@ namespace TrafficRecord.Data
             _logger.LogCritical("Database thread closing;");
         }
 
+        public bool RecordContextIpHash(string v1, string ipAddrHsh, string v2)
+        {
+            throw new NotImplementedException();
+        }
+
         record IpUserAgent
         {
             public string IpAddressHash { get; init; } = string.Empty;

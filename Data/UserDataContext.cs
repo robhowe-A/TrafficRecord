@@ -134,5 +134,10 @@ namespace TrafficRecord.Data
             modelBuilder.Entity<Accessed_By>().Property(e => e.AnonymousUserId);
             modelBuilder.Entity<Accessed_By>().Property(e => e.UserAgentId);
         }
+
+        public static void ConfigureDatabaseThreadContext(string v)
+        {
+            throw new NotImplementedException("Refactor and use 'StartDatabaseRecordingThread()'");
+        }
     }
 }
