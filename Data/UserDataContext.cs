@@ -10,8 +10,19 @@ namespace TrafficRecord.Data
 {
     public class UserDataContext : DbContext
     {
+        private enum ProjectEnvironment
+        {
+            Debug,
+            Production
+        }
+
         private const string TrafficRecordSchemaName = "TrafficRecord";
         private static string SiteName { get; set; } = TrafficRecordSchemaName;
+
+
+        public DbSet<User_Agent> User_Agent { get; set; }
+        public DbSet<Anonymous_User> Anonymous_User { get; set; }
+        public DbSet<Accessed_By> Access_Record { get; set; }
 
         public static void ConfigureDatabaseThreadContext(string siteName)
         {
@@ -22,19 +33,19 @@ namespace TrafficRecord.Data
 
             try
             {
-                Thread UserDataThread = new Thread(new ThreadStart(new Record(CreateRecordLogger()).AwaitRecordDatabase));
+                Thread userDataThread = new Thread(new ThreadStart(new Record(CreateRecordLogger()).AwaitRecordDatabase));
 
                 //UserDataThread.SetApartmentState(ApartmentState.STA); //Confirmed, Linux with error.
 
-                UserDataThread.Priority = ThreadPriority.Normal;
-                UserDataThread.IsBackground = true;
-                UserDataThread.Name = "DatabaseContext";
+                userDataThread.Priority = ThreadPriority.Normal;
+                userDataThread.IsBackground = true;
+                userDataThread.Name = "DatabaseContext";
 
-                UserDataThread.Start();
-                Console.WriteLine($"IsPrivilegedProcess: {System.Environment.IsPrivilegedProcess}");
-                Console.WriteLine($"ProcessId: {System.Environment.ProcessId}");
+                userDataThread.Start();
+                Console.WriteLine($"IsPrivilegedProcess: {Environment.IsPrivilegedProcess}");
+                Console.WriteLine($"ProcessId: {Environment.ProcessId}");
                 Console.WriteLine($"Is64BitProcess: {Environment.Is64BitProcess}");
-                Console.WriteLine($"New database thread started: {UserDataThread.Name} with ManagedThreadId {UserDataThread.ManagedThreadId}");
+                Console.WriteLine($"New database thread started: {userDataThread.Name} with ManagedThreadId {userDataThread.ManagedThreadId}");
 
             }
             catch (Exception e)
@@ -54,11 +65,6 @@ namespace TrafficRecord.Data
             }
         }
 
-
-        public DbSet<Models.User_Agent> User_Agent { get; set; }
-        public DbSet<Models.Anonymous_User> Anonymous_User { get; set; }
-        public DbSet<Models.Accessed_By> Access_Record { get; set; }
-
         protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
         {
             optionsBuilder.ConfigureWarnings(warnings => {
@@ -75,7 +81,7 @@ namespace TrafficRecord.Data
             //optionsBuilder.UseEnvironmentContext();
             //NO: RWBDotnetTypeScript.Extensions.ProjectExtensions.optionsBuilder.UseEnvironmentContext();
             //NO: optionsBuilder.UseMySQL(ProjectConfigurationBuilder.GetDebugConnectionString(nameof(ProjectEnvironment.DEBUG)));
-            optionsBuilder.UseMySQL(GetEnvironmentVariables(nameof(ProjectEnvironment.DEBUG)));
+            optionsBuilder.UseMySQL(GetEnvironmentVariables(nameof(ProjectEnvironment.Debug)));
         }
 
         private static string GetEnvironmentVariables(string environment)
@@ -84,11 +90,11 @@ namespace TrafficRecord.Data
 
             switch (environment)
             {
-                case nameof(ProjectEnvironment.DEBUG):
+                case nameof(ProjectEnvironment.Debug):
                     iConfig = new ConfigurationBuilder().AddEnvironmentVariables().AddUserSecrets(System.Reflection.Assembly.GetExecutingAssembly()).Build();
 
                     break;
-                case nameof(ProjectEnvironment.PRODUCTION):
+                case nameof(ProjectEnvironment.Production):
                     iConfig = new ConfigurationBuilder().AddEnvironmentVariables().Build();
 
                     break;
@@ -127,12 +133,6 @@ namespace TrafficRecord.Data
             modelBuilder.Entity<Accessed_By>().Property(e => e.LastAccessed);
             modelBuilder.Entity<Accessed_By>().Property(e => e.AnonymousUserId);
             modelBuilder.Entity<Accessed_By>().Property(e => e.UserAgentId);
-        }
-
-        public enum ProjectEnvironment
-        {
-            DEBUG,
-            PRODUCTION
         }
     }
 }

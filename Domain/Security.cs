@@ -8,13 +8,12 @@ namespace TrafficRecord.Domain
 {
     internal static class Security
     {
-
         public static string GetContextHashedIp(System.Net.IPAddress? ipaddr)
         {
             string ipAddrHsh = string.Empty;
 
             if (ipaddr is not null)
-                ipAddrHsh = new Cryptography.SHA3_256().GetDigest(ipaddr.GetAddressBytes());
+                ipAddrHsh = new Cryptography.Sha3256().GetDigest(ipaddr.GetAddressBytes());
 
             return ipAddrHsh;
         }
@@ -32,11 +31,10 @@ namespace TrafficRecord.Domain
             return Security.SetLogFile();
         }
 
-        public static bool RecordPageContext(HttpContext context, Record _record, string ipAddrHsh)
+        public static bool RecordPageContext(HttpContext context, Record record, string ipAddrHsh)
         {
-            return _record.RecordContextIpHash(
-                            context.Request.PathBase.HasValue ? context.Request.PathBase.Value : context.Request.Path.Value.ToString() 
-                                 ?? "missing endpoint",
+            return record.RecordContextIpHash(
+                            context.Request.PathBase.HasValue ? context.Request.PathBase.Value : context.Request.Path.Value,
                             ipAddrHsh, context.Request.Headers["User-Agent"].ToString());
         }
     }

@@ -4,23 +4,27 @@ namespace TrafficRecord.Domain
 {
     internal class LogFile
     {
-
         internal sealed class Create : LogFile, IDisposable
         {
-            public string Dir { get; set; }
-            public string Path { get; set; }
-            public bool IsNew { get; set; } = default;
-
-            private FileStream? fs;
-            private StreamWriter? sw;
+            private FileStream? _fs;
+            private StreamWriter? _sw;
 
             // Instantiate this object with appropriate flags to ensure directory creation
-            public Create(string Dir, string Path, bool createDirectory, bool createOnInstantiation)
+            public Create(string dir, string path, bool createDirectory, bool createOnInstantiation)
             {
-                this.Dir = Dir;
-                this.Path = Path;
+                this.Dir = dir;
+                this.Path = path;
                 if (createOnInstantiation)
                     Instantiate(createDirectory);
+            }
+
+            public string Dir { get; set; }
+            public string Path { get; set; }
+            public bool IsNew { get; set; }
+
+            public void Dispose()
+            {
+                _sw?.Close();
             }
 
             // Call this method to force create a directory and new log file
@@ -39,12 +43,12 @@ namespace TrafficRecord.Domain
 
                 if (!File.Exists(Path))
                 {
-                    fs = File.Create(Path);
+                    _fs = File.Create(Path);
                     IsNew = true;
-                    fs.Close();
+                    _fs.Close();
                 }
 
-                sw = File.AppendText(Path);
+                _sw = File.AppendText(Path);
 
                 bool CheckDirectoryExists()
                 {
@@ -59,18 +63,12 @@ namespace TrafficRecord.Domain
 
             public void WriteLog(string log)
             {
-                if (sw == null)
+                if (_sw == null)
                     throw new ApplicationException("Stream writer not instantiated.");
 
-                sw.Write(log);
+                _sw.Write(log);
                 //sw.Close();
             }
-
-            public void Dispose()
-            {
-                sw?.Close();
-            }
-
-            }
-        };
+        }
+    };
 }

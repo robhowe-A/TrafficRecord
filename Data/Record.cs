@@ -8,6 +8,9 @@ namespace TrafficRecord.Data
 {
     public class Record
     {
+        private static System.Collections.Concurrent.ConcurrentQueue<IpUserAgent> _additionsQueue = new();
+
+        private static volatile bool _running = true;
 
         private readonly ILogger<Record> _logger;
 
@@ -16,14 +19,7 @@ namespace TrafficRecord.Data
             _logger = logger;
         }
 
-        record IpUserAgent
-        {
-            public string IpAddressHash { get; init; } = string.Empty;
-            public string BrowsersUserAgent { get; init; } = string.Empty;
-            public DateTime Time { get; init; }
-            public string Endpoint { get; init; } = string.Empty;
-            public string SiteDomain { get; init; } = string.Empty;
-        }
+        private string SiteName { get; set; } = "www.randomwebbits.com";
 
         public bool RecordContextIpHash(string endpoint, string ipAddrHsh, string browsersUserAgent)
         {
@@ -34,16 +30,14 @@ namespace TrafficRecord.Data
                 Endpoint = endpoint
             };
 
-            AdditionsQueue.Enqueue(agent);
+            _additionsQueue.Enqueue(agent);
             return true;
         }
-
-        private static System.Collections.Concurrent.ConcurrentQueue<IpUserAgent> AdditionsQueue = new();
 
         private void ProcessRecordQueue()
         {
             IpUserAgent? record;
-            while (AdditionsQueue.TryDequeue(result: out record))
+            while (_additionsQueue.TryDequeue(result: out record))
                 if (record is not null)
                     RecordIpHash(record).GetAwaiter();
         }
@@ -58,7 +52,6 @@ namespace TrafficRecord.Data
             {
                 EntityEntry userAgent;
                 EntityEntry anonymousUser;
-                EntityEntry accessedBy;
 
                 if (!CheckDatabaseConnection(ipAddrHsh, context)) return false;
 
@@ -72,7 +65,7 @@ namespace TrafficRecord.Data
                 var findaccessedBy = context.Access_Record.FindAsync(anonymousUserRecord.AnonymousUserId, userAgentRecord.AgentId);
                 var accessedByRecord = findaccessedBy.Result;
 
-                accessedBy = AddOrUpdateAccessedBy(endpoint, context, userAgentRecord, anonymousUserRecord, accessedByRecord);
+                _ = AddOrUpdateAccessedBy(endpoint, context, userAgentRecord, anonymousUserRecord, accessedByRecord);
 
                 await context.SaveChangesAsync();
                 await context.DisposeAsync(); // needed to adjust azure's active connection count
@@ -81,9 +74,7 @@ namespace TrafficRecord.Data
             return true;
         }
 
-        private string SiteName { get; set; } = "www.randomwebbits.com";
-
-        private EntityEntry AddOrUpdateAccessedBy(string endpoint, UserDataContext context, User_Agent? userAgent, Anonymous_User? anonymousUser, Accessed_By? accessedBy)
+        private EntityEntry AddOrUpdateAccessedBy(string endpoint, UserDataContext context, User_Agent userAgent, Anonymous_User anonymousUser, Accessed_By? accessedBy)
         {
             EntityEntry accessedByEntity;
 
@@ -208,8 +199,6 @@ namespace TrafficRecord.Data
             return true;
         }
 
-        public static volatile bool _running = true;
-
         public static void SignalApplicationStopping()
         {
             _running = false;
@@ -225,6 +214,15 @@ namespace TrafficRecord.Data
             }
 
             _logger.LogCritical("Database thread closing;");
+        }
+
+        record IpUserAgent
+        {
+            public string IpAddressHash { get; init; } = string.Empty;
+            public string BrowsersUserAgent { get; init; } = string.Empty;
+            public DateTime Time { get; init; }
+            public string Endpoint { get; init; } = string.Empty;
+            public string SiteDomain { get; init; } = string.Empty;
         }
     };
 }

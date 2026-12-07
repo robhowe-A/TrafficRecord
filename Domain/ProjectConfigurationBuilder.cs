@@ -12,7 +12,7 @@ namespace TrafficRecord.Domain
         public static string GetRootLoggingPath()
         {
             bool isAzureLinux = IsAzurePlatformEnvironmentVariable();
-            return isAzureLinux == true 
+            return isAzureLinux
                 ? @"/home/site/RWBLog" : @"C:\home\site\appLog";
         }
     };

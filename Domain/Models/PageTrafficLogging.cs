@@ -10,35 +10,32 @@ namespace TrafficRecord.Domain.Models;
 
 public sealed class PageTrafficLogging
 {
-    private ILogger<PageModel> _logger;
-    private Record _record; 
-    private HttpContext _pageContext;
     private IPAddress _ip;
+    private ILogger<PageModel> _logger;
+    private HttpContext _pageContext;
+    private Record _record;
 
     public PageTrafficLogging(PageModel thisPage, ILogger<PageModel> pageLogger, Record pageRecord, HttpContext context)
     {
         if(thisPage == null)
-        if(pageLogger  == null)
-        if(pageRecord  == null)
-        if(context  == null)
-            throw new ArgumentNullException("context");
+            throw new ArgumentNullException(nameof(thisPage));
 
         // Record IP address in log file format
-        _logger = pageLogger;
-        _record = pageRecord;
-        _pageContext = context;
-        string cfIp = _pageContext?.Request.Headers["CF-Connecting-IP"].ToString() ?? string.Empty;
+        _logger = pageLogger ?? throw new ArgumentNullException(nameof(pageLogger));
+        _record = pageRecord ?? throw new ArgumentNullException(nameof(pageRecord));
+        _pageContext = context ?? throw new ArgumentNullException(nameof(context));
+        string cfIp = _pageContext.Request.Headers["CF-Connecting-IP"].ToString();
 
         if (!string.IsNullOrWhiteSpace(cfIp) && IPAddress.TryParse(cfIp.Trim(), out var parsedIp))
         {
             _ip = parsedIp;
         }
         else
-            _ip = _pageContext?.Connection.RemoteIpAddress ?? IPAddress.Parse("169.254.0.1");
+            _ip = _pageContext.Connection.RemoteIpAddress ?? IPAddress.Parse("169.254.0.1");
 
         _logger.LogDebug($"Page Traffic report:");
-        _logger.LogDebug($"RemoteIP:remotePort {_pageContext?.Connection.RemoteIpAddress}:{_pageContext?.Connection.RemotePort}");
-        _logger.LogDebug($"LocalIP:localPort: {_pageContext?.Connection.LocalIpAddress}:{_pageContext?.Connection.LocalPort}");
+        _logger.LogDebug($"RemoteIP:remotePort {_pageContext.Connection.RemoteIpAddress}:{_pageContext.Connection.RemotePort}");
+        _logger.LogDebug($"LocalIP:localPort: {_pageContext.Connection.LocalIpAddress}:{_pageContext.Connection.LocalPort}");
 
         LogFile.Create logFile;
         string ipAddrHsh;
@@ -49,7 +46,7 @@ public sealed class PageTrafficLogging
         }
 
         logFile = Security.SetLogPageContext();
-        pageLogger.LogInformation($"{thisPage.ToString()} log file created and {(logFile.IsNew ? "is new" : "exists")}.");
+        pageLogger.LogInformation($"{thisPage} log file created and {(logFile.IsNew ? "is new" : "exists")}.");
 
         ipAddrHsh = Security.GetContextHashedIp(_ip);
         if (String.IsNullOrWhiteSpace(ipAddrHsh))
@@ -63,13 +60,14 @@ public sealed class PageTrafficLogging
             pageLogger.LogInformation($"{thisPage}" + " page IP context hashed.");
         }
 
-        logFile.Dispose();
 
         // Record further to database collection
-        bool flowControl = Security.RecordPageContext(_pageContext, _record, ipAddrHsh);
+        bool flowControl = Security.RecordPageContext(_pageContext ?? throw new InvalidOperationException(), _record, ipAddrHsh);
         if (!flowControl)
         {
+            pageLogger.LogError($"{thisPage} failed to record page context.");
             return;
         }
+        logFile.Dispose();
     }
 }

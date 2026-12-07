@@ -6,7 +6,7 @@ namespace TrafficRecord.Domain.Models
 {
     internal class Cryptography
     {
-        public sealed class SHA3_256
+        public sealed class Sha3256
         {
             public string GetDigest(byte[] data)
             {
@@ -20,18 +20,17 @@ namespace TrafficRecord.Domain.Models
                 }
                 catch (ArgumentNullException e)
                 {
-                    throw new InvalidDataException($"Invalid {nameof(data)}.");
+                    throw new InvalidDataException($"Invalid {nameof(data)}. {e.Message} {e.StackTrace}");
                     //LOGLEAF logFile.WriteLog($"{this} {DateTime.Now.ToShortTimeString()} Invalid hash data argument. \n");
                 }
                 catch (PlatformNotSupportedException e)
                 {
-                    throw new SEHException();
+                    throw new SEHException($"Platform not supported. {e.Message} {e.StackTrace}");
                     //LOGLEAF logFile.WriteLog($"{this} {DateTime.Now.ToShortTimeString()} Hashing platform not supported. \n");
                 }
 
                 return logIpAddr;
             }
-
         };
     };
 }
