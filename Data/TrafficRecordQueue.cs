@@ -59,54 +59,56 @@ namespace TrafficRecord.Data
                 var userAgentRecord = (User_Agent)userAgent.Entity;
 
                 anonymousUser = await AddOrUpdateAnonymousUser(ipAddrHsh, context, userAgentRecord);
+                var anonymousUserRecord = (Anonymous_User)anonymousUser.Entity;
 
                 // use the new or updated context values to add as an 'Accessed_By' record
-                var anonymousUserRecord = (Anonymous_User)anonymousUser.Entity;
-                var findaccessedBy = context.Access_Record.FindAsync(anonymousUserRecord.AnonymousUserId, userAgentRecord.AgentId);
-                var accessedByRecord = findaccessedBy.Result;
-
-                _ = AddOrUpdateAccessedBy(endpoint, context, userAgentRecord, anonymousUserRecord, accessedByRecord);
+                _ = await AddOrUpdateAccessedBy(endpoint, context, userAgentRecord, anonymousUserRecord);
 
                 await context.SaveChangesAsync();
-                await context.DisposeAsync(); // needed to adjust azure's active connection count
+                //await context.DisposeAsync(); // needed to adjust azure's active connection count
             }
 
             return true;
         }
 
-        private EntityEntry AddOrUpdateAccessedBy(string endpoint, UserDataContext context, User_Agent userAgent, Anonymous_User anonymousUser, Accessed_By? accessedBy)
+        private async Task<EntityEntry> AddOrUpdateAccessedBy(string endpoint, UserDataContext context, User_Agent userAgent, Anonymous_User anonymousUser)
         {
             EntityEntry accessedByEntity;
+            DateTime timeStamp = DateTime.Now;
 
-            if (accessedBy == null)
+            if(anonymousUser.AnonymousUserId == 0)
+                _logger.LogInformation($"INFO: AnonymousUserId with 0 details: AnonymousUserId:{anonymousUser.AnonymousUserId} AgentId:{userAgent.AgentId}. endpoint:{endpoint}. context: {context.ContextId}");
+
+            Accessed_By? findaccessedBy = await context.Access_Record.FindAsync(anonymousUser.AnonymousUserId, userAgent.AgentId);
+            if (findaccessedBy == null)
             {
-                _logger.LogInformation($"INFO: This object does not exist in the database. Adding ");
+                _logger.LogInformation($"INFO: This object does not exist in the database. Adding... ");
 
-                accessedBy = new Accessed_By
+                findaccessedBy = new Accessed_By
                 {
-                    LastAccessed = DateTime.Now,
+                    LastAccessed = timeStamp,
                     AnonymousUserId = anonymousUser.AnonymousUserId,
                     UserAgentId = userAgent.AgentId,
                     Site = SiteName,
                     URI = endpoint
                 };
-                accessedByEntity = context.Access_Record.Add(accessedBy);
-                _logger.LogInformation($"INFO: Object created new. DateTime: {DateTime.Now.ToShortDateString()}_{DateTime.Now.ToShortTimeString()}.");
+                accessedByEntity = context.Access_Record.Add(findaccessedBy);
+                _logger.LogInformation($"INFO: Object created new. AnonymousUserId:{findaccessedBy.AnonymousUserId}, UserAgentId:{userAgent.AgentId}. DateTime: {DateTime.Now.ToShortDateString()}_{DateTime.Now.ToShortTimeString()}.");
             }
             else
             {
-                accessedByEntity = context.Access_Record.Attach(accessedBy);
-                _logger.LogInformation($"INFO: Object found with ID: {accessedBy.AnonymousUserId} and tracking added.");
+                accessedByEntity = context.Access_Record.Attach(findaccessedBy);
+                _logger.LogInformation($"INFO: Object found: AnonymousUserId:{findaccessedBy.AnonymousUserId}, UserAgentId:{userAgent.AgentId}.");
 
-                accessedBy.LastAccessed = DateTime.Now; //updates the time
-                accessedBy.URI = endpoint; //updates the uri as the most recent
+                findaccessedBy.LastAccessed = timeStamp; //updates the time
+                findaccessedBy.URI = endpoint; //updates the uri as the most recent
 
-                if (accessedBy.LastAccessed is null)
-                    accessedBy.LastAccessed = DateTime.Today;
-                if (accessedBy.Site is null)
-                    accessedBy.Site = @"www.randomwebbits.com";
-                if (accessedBy.URI is null)
-                    accessedBy.URI = @"null";
+                if (findaccessedBy.LastAccessed is null)
+                    findaccessedBy.LastAccessed = DateTime.Today;
+                if (findaccessedBy.Site is null)
+                    findaccessedBy.Site = @"www.randomwebbits.com";
+                if (findaccessedBy.URI is null)
+                    findaccessedBy.URI = @"null";
             }
 
             return accessedByEntity;
@@ -115,28 +117,30 @@ namespace TrafficRecord.Data
         private async Task<EntityEntry> AddOrUpdateAnonymousUser(string ipAddrHsh, UserDataContext context, User_Agent userAgent)
         {
             EntityEntry anonymousUserEntity;
-
-            Anonymous_User? anonymousUser = context.Anonymous_User.FirstOrDefault(e => e.IpAddrHash == ipAddrHsh);
-            if (anonymousUser == null)
+            Anonymous_User? anonymousUser = FindAnonymousUserByIpAddressHash(ipAddrHsh, ref context); if (anonymousUser == null)
             {
                 _logger.LogInformation($"INFO: This anonymous ip does not exist in the database. Adding ");
 
                 anonymousUser = new Anonymous_User
                 {
-                    UserAgentId = userAgent.AgentId,
+                    UserAgentId = userAgent.AgentId, //primer id only
                     IpAddrHash = ipAddrHsh,
                     CreatedDate = DateTime.Now
                 };
 
                 anonymousUserEntity = context.Anonymous_User.Add(anonymousUser);
-                _logger.LogInformation($"INFO: Anonymous user created new. DateTime: {DateTime.Now.ToShortDateString()}_{DateTime.Now.ToShortTimeString()}.");
+                _logger.LogInformation($"INFO: Anonymous user created new. AnonymousUserId: {anonymousUser.AnonymousUserId}, AgentId: {userAgent.AgentId}. DateTime: {DateTime.Now.ToShortDateString()}_{DateTime.Now.ToShortTimeString()}.");
 
                 await context.SaveChangesAsync();
+                anonymousUser = FindAnonymousUserByIpAddressHash(ipAddrHsh, ref context);
+                _logger.LogInformation($"INFO: Anonymous user found after the entry saved. AnonymousUserId: {anonymousUser.AnonymousUserId}, AgentId: {userAgent.AgentId}. DateTime: {DateTime.Now.ToShortDateString()}_{DateTime.Now.ToShortTimeString()}.");
+                anonymousUserEntity = AttachAnonymousUser(ref context, anonymousUser);
+                _logger.LogInformation($"INFO: Anonymous user found after the entry saved. AnonymousUserId: {anonymousUserEntity.CurrentValues.TryGetValue("AnonymousUserId", out int anonymousUserId)}, AgentId: {userAgent.AgentId}. DateTime: {DateTime.Now.ToShortDateString()}_{DateTime.Now.ToShortTimeString()}.");
             }
             else
             {
-                anonymousUserEntity = context.Anonymous_User.Attach(anonymousUser);
-                _logger.LogInformation($"INFO: Anonymous user found with ID: {anonymousUser.AnonymousUserId} and tracking added.");
+                anonymousUserEntity = AttachAnonymousUser(ref context, anonymousUser);
+                _logger.LogInformation($"INFO: Anonymous user found: AnonymousUserId: {anonymousUser.AnonymousUserId}, AgentId: {userAgent.AgentId}");
 
                 anonymousUser.LastAccessed = DateTime.Now;
 
@@ -145,6 +149,16 @@ namespace TrafficRecord.Data
             }
 
             return anonymousUserEntity;
+
+            static Anonymous_User? FindAnonymousUserByIpAddressHash(string ipAddrHsh, ref UserDataContext context)
+            {
+                return context.Anonymous_User.FirstOrDefault(e => e.IpAddrHash == ipAddrHsh);
+            }
+
+            static EntityEntry AttachAnonymousUser(ref UserDataContext context, Anonymous_User anonymousUser)
+            {
+                return context.Anonymous_User.Attach(anonymousUser);
+            }
         }
 
         private async Task<EntityEntry> AddOrUpdateUserAgent(string browsersUserAgent, UserDataContext context)
@@ -166,14 +180,14 @@ namespace TrafficRecord.Data
 
                 userAgentEntity = context.User_Agent.Add(userAgent);
 
-                _logger.LogInformation($"INFO: User agent created with ID: {userAgent.AgentId}. DateTime: {DateTime.Now.ToShortDateString()}_{DateTime.Now.ToShortTimeString()}.");
+                _logger.LogInformation($"INFO: User agent created. AgentId: {userAgent.AgentId}. DateTime: {DateTime.Now.ToShortDateString()}_{DateTime.Now.ToShortTimeString()}.");
 
                 await context.SaveChangesAsync();
             }
             else
             {
                 userAgentEntity = context.User_Agent.Attach(userAgent);
-                _logger.LogInformation($"INFO: User agent found with ID: {userAgent.AgentId} and tracking added.");
+                _logger.LogInformation($"INFO: User agent found. AgentId: {userAgent.AgentId}");
 
                 if (userAgent.Count is null)
                     userAgent.Count = 1;
