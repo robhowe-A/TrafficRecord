@@ -25,7 +25,7 @@ namespace TrafficRecord.Models
     };
 
     [Table("Access_Record")]
-    public class Accessed_By
+    public class Access_Record
     {
         public int AnonymousUserId { get; set; }
         public int UserAgentId { get; set; }

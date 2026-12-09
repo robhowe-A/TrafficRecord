@@ -23,7 +23,7 @@ namespace TrafficRecord.Data
 
         public DbSet<User_Agent> User_Agent { get; set; }
         public DbSet<Anonymous_User> Anonymous_User { get; set; }
-        public DbSet<Accessed_By> Access_Record { get; set; }
+        public DbSet<Access_Record> Access_Record { get; set; }
 
         public static void StartDatabaseRecordingThread(string siteName)
         {
@@ -129,11 +129,11 @@ namespace TrafficRecord.Data
             });
 
             // Relationship to User_Agent
-            modelBuilder.Entity<Accessed_By>()
+            modelBuilder.Entity<Access_Record>()
                 .HasKey(e => new { e.AnonymousUserId, e.UserAgentId });
-            modelBuilder.Entity<Accessed_By>().Property(e => e.LastAccessed);
-            modelBuilder.Entity<Accessed_By>().Property(e => e.AnonymousUserId);
-            modelBuilder.Entity<Accessed_By>().Property(e => e.UserAgentId);
+            modelBuilder.Entity<Access_Record>().Property(e => e.LastAccessed);
+            modelBuilder.Entity<Access_Record>().Property(e => e.AnonymousUserId);
+            modelBuilder.Entity<Access_Record>().Property(e => e.UserAgentId);
         }
 
         [Obsolete("Refactor and use 'StartDatabaseRecordingThread()' per commit ee99568...'")]

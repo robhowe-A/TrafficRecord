@@ -62,30 +62,29 @@ namespace TrafficRecord.Data
                 anonymousUser = await AddOrUpdateAnonymousUser(ipAddrHsh, context, userAgentRecord);
                 var anonymousUserRecord = (Anonymous_User)anonymousUser.Entity;
 
-                // use the new or updated context values to add as an 'Accessed_By' record
-                _ = await AddOrUpdateAccessedBy(endpoint, context, userAgentRecord, anonymousUserRecord);
+                _ = await AddOrUpdateAccessRecord(endpoint, context, userAgentRecord, anonymousUserRecord);
 
                 await context.SaveChangesAsync();
-                //await context.DisposeAsync(); // needed to adjust azure's active connection count
+                //await context.DisposeAsync(); // TODO: needed? to adjust azure's active connection count
             }
 
             return true;
         }
 
-        private async Task<EntityEntry> AddOrUpdateAccessedBy(string endpoint, UserDataContext context, User_Agent userAgent, Anonymous_User anonymousUser)
+        private async Task<EntityEntry> AddOrUpdateAccessRecord(string endpoint, UserDataContext context, User_Agent userAgent, Anonymous_User anonymousUser)
         {
-            EntityEntry accessedByEntity;
+            EntityEntry accessRecordEntity;
             DateTime timeStamp = DateTime.Now;
 
             if(anonymousUser.AnonymousUserId == 0)
                 _logger.LogInformation($"INFO: AnonymousUserId with 0 details: AnonymousUserId:{anonymousUser.AnonymousUserId} AgentId:{userAgent.AgentId}. endpoint:{endpoint}. context: {context.ContextId}");
 
-            Accessed_By? findaccessedBy = await context.Access_Record.FindAsync(anonymousUser.AnonymousUserId, userAgent.AgentId);
-            if (findaccessedBy == null)
+            Access_Record? workingAccessRecord = await context.Access_Record.FindAsync(anonymousUser.AnonymousUserId, userAgent.AgentId);
+            if (workingAccessRecord == null)
             {
                 _logger.LogInformation($"INFO: This object does not exist in the database. Adding... ");
 
-                findaccessedBy = new Accessed_By
+                workingAccessRecord = new Access_Record
                 {
                     LastAccessed = timeStamp,
                     AnonymousUserId = anonymousUser.AnonymousUserId,
@@ -93,26 +92,26 @@ namespace TrafficRecord.Data
                     Site = SiteName,
                     URI = endpoint
                 };
-                accessedByEntity = context.Access_Record.Add(findaccessedBy);
-                _logger.LogInformation($"INFO: Object created new. AnonymousUserId:{findaccessedBy.AnonymousUserId}, UserAgentId:{userAgent.AgentId}. DateTime: {DateTime.Now.ToShortDateString()}_{DateTime.Now.ToShortTimeString()}.");
+                accessRecordEntity = context.Access_Record.Add(workingAccessRecord);
+                _logger.LogInformation($"INFO: Object created new. AnonymousUserId:{workingAccessRecord.AnonymousUserId}, UserAgentId:{userAgent.AgentId}. DateTime: {DateTime.Now.ToShortDateString()}_{DateTime.Now.ToShortTimeString()}.");
             }
             else
             {
-                accessedByEntity = context.Access_Record.Attach(findaccessedBy);
-                _logger.LogInformation($"INFO: Object found: AnonymousUserId:{findaccessedBy.AnonymousUserId}, UserAgentId:{userAgent.AgentId}.");
+                accessRecordEntity = context.Access_Record.Attach(workingAccessRecord);
+                _logger.LogInformation($"INFO: Object found: AnonymousUserId:{workingAccessRecord.AnonymousUserId}, UserAgentId:{userAgent.AgentId}.");
 
-                findaccessedBy.LastAccessed = timeStamp; //updates the time
-                findaccessedBy.URI = endpoint; //updates the uri as the most recent
+                workingAccessRecord.LastAccessed = timeStamp; //updates the time
+                workingAccessRecord.URI = endpoint; //updates the uri as the most recent
 
-                if (findaccessedBy.LastAccessed is null)
-                    findaccessedBy.LastAccessed = DateTime.Today;
-                if (findaccessedBy.Site is null)
-                    findaccessedBy.Site = @"www.randomwebbits.com";
-                if (findaccessedBy.URI is null)
-                    findaccessedBy.URI = @"null";
+                if (workingAccessRecord.LastAccessed is null)
+                    workingAccessRecord.LastAccessed = DateTime.Today;
+                if (workingAccessRecord.Site is null)
+                    workingAccessRecord.Site = @"www.randomwebbits.com";
+                if (workingAccessRecord.URI is null)
+                    workingAccessRecord.URI = @"null";
             }
 
-            return accessedByEntity;
+            return accessRecordEntity;
         }
 
         private async Task<EntityEntry> AddOrUpdateAnonymousUser(string ipAddrHsh, UserDataContext context, User_Agent userAgent)
