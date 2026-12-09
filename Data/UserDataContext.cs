@@ -1,5 +1,6 @@
 ﻿//--Copyright (c) 2025-2026 Robert A. Howell
 
+using System.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
@@ -135,9 +136,10 @@ namespace TrafficRecord.Data
             modelBuilder.Entity<Accessed_By>().Property(e => e.UserAgentId);
         }
 
+        [Obsolete("Refactor and use 'StartDatabaseRecordingThread()' per commit ee99568...'")]
         public static void ConfigureDatabaseThreadContext(string v)
         {
-            throw new NotImplementedException("Refactor and use 'StartDatabaseRecordingThread()'");
+            throw new MissingMethodException("Refactor and use 'StartDatabaseRecordingThread()'");
         }
     }
 }

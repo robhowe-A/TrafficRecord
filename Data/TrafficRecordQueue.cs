@@ -1,5 +1,6 @@
 ﻿//--Copyright (c) 2026 Robert A. Howell
 
+using System.Data;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.Extensions.Logging;
 using TrafficRecord.Models;
@@ -230,9 +231,10 @@ namespace TrafficRecord.Data
             _logger.LogCritical("Database thread closing;");
         }
 
+        [Obsolete("Refactor and use 'QueuePageRequest()' per commit ee99568...'")]
         public bool RecordContextIpHash(string v1, string ipAddrHsh, string v2)
         {
-            throw new NotImplementedException();
+            throw new MissingMethodException("Refactor and use 'QueuePageRequest()'");
         }
 
         record IpUserAgent
