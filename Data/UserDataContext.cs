@@ -18,7 +18,7 @@ namespace TrafficRecord.Data
         }
 
         private const string TrafficRecordSchemaName = "TrafficRecord";
-        private static string SiteName { get; set; } = TrafficRecordSchemaName;
+        public static string SiteName { get; set; } = TrafficRecordSchemaName;
 
 
         public DbSet<User_Agent> User_Agent { get; set; }

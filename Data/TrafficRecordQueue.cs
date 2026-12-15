@@ -13,7 +13,12 @@ namespace TrafficRecord.Data
 
         private static volatile bool _running = true;
 
-        private readonly ILogger<TrafficRecordQueue> _logger;
+        private readonly ILogger _logger;
+
+        public TrafficRecordQueue(ILogger logger)
+        {
+            _logger = logger;
+        }
 
         public TrafficRecordQueue(ILogger<TrafficRecordQueue> logger)
         {
@@ -53,6 +58,7 @@ namespace TrafficRecord.Data
             {
                 EntityEntry userAgent;
                 EntityEntry anonymousUser;
+                SiteName = UserDataContext.SiteName;
 
                 if (!CanConnectToDatabase(ipAddrHsh, context)) return false;
 
@@ -102,11 +108,12 @@ namespace TrafficRecord.Data
 
                 workingAccessRecord.LastAccessed = timeStamp; //updates the time
                 workingAccessRecord.URI = endpoint; //updates the uri as the most recent
+                workingAccessRecord.Site = SiteName;
 
                 if (workingAccessRecord.LastAccessed is null)
                     workingAccessRecord.LastAccessed = DateTime.Today;
                 if (workingAccessRecord.Site is null)
-                    workingAccessRecord.Site = @"www.randomwebbits.com";
+                    workingAccessRecord.Site = @"null";
                 if (workingAccessRecord.URI is null)
                     workingAccessRecord.URI = @"null";
             }

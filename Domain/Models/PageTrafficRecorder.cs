@@ -11,11 +11,23 @@ namespace TrafficRecord.Domain.Models;
 public sealed class PageTrafficRecorder
 {
     private IPAddress _ip;
-    private ILogger<PageModel> _logger;
+    private ILogger _logger;
     private HttpContext _pageContext;
     private TrafficRecordQueue _trafficRecordQueue;
 
+    public PageTrafficRecorder(string thisPage, ILogger pageLogger, TrafficRecordQueue pageTrafficRecordQueue,
+                                    HttpContext context)
+    {
+        PageTrafficLogging(thisPage, pageLogger, pageTrafficRecordQueue, context);
+    }
+
     public PageTrafficRecorder(PageModel thisPage, ILogger<PageModel> pageLogger, TrafficRecordQueue pageTrafficRecordQueue, HttpContext context)
+    {
+        PageTrafficLogging(thisPage.ToString() ?? throw new ArgumentNullException(nameof(thisPage)), pageLogger, pageTrafficRecordQueue, context);
+    }
+
+    private void PageTrafficLogging(string thisPage, ILogger pageLogger, TrafficRecordQueue pageTrafficRecordQueue,
+                                    HttpContext context)
     {
         if(thisPage == null)
             throw new ArgumentNullException(nameof(thisPage));
@@ -66,6 +78,7 @@ public sealed class PageTrafficRecorder
         if (!flowControl)
         {
             pageLogger.LogError($"{thisPage} failed to record page context.");
+
             return;
         }
         logFile.Dispose();
