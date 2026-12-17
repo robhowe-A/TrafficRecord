@@ -34,5 +34,7 @@ namespace TrafficRecord.Models
         public string? Site { get; set; }
         public string? URI { get; set; }
         public string? UriQuery { get; set; }
+        [Column("Connection.Id")]
+        public string? ConnectionId { get; set; }
     };
 }

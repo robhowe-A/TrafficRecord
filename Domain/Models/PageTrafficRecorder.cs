@@ -13,20 +13,19 @@ public sealed class PageTrafficRecorder
     private IPAddress _ip;
     private ILogger _logger;
     private HttpContext _pageContext;
-    private TrafficRecordQueue _trafficRecordQueue;
 
-    public PageTrafficRecorder(string thisPage, ILogger pageLogger, TrafficRecordQueue pageTrafficRecordQueue,
+    public PageTrafficRecorder(string thisPage, ILogger pageLogger,
                                     HttpContext context)
     {
-        PageTrafficLogging(thisPage, pageLogger, pageTrafficRecordQueue, context);
+        PageTrafficLogging(thisPage, pageLogger, context);
     }
 
     public PageTrafficRecorder(PageModel thisPage, ILogger<PageModel> pageLogger, TrafficRecordQueue pageTrafficRecordQueue, HttpContext context)
     {
-        PageTrafficLogging(thisPage.ToString() ?? throw new ArgumentNullException(nameof(thisPage)), pageLogger, pageTrafficRecordQueue, context);
+        PageTrafficLogging(thisPage.ToString() ?? throw new ArgumentNullException(nameof(thisPage)), pageLogger, context);
     }
 
-    private void PageTrafficLogging(string thisPage, ILogger pageLogger, TrafficRecordQueue pageTrafficRecordQueue,
+    private void PageTrafficLogging(string thisPage, ILogger pageLogger,
                                     HttpContext context)
     {
         if(thisPage == null)
@@ -34,7 +33,6 @@ public sealed class PageTrafficRecorder
 
         // Record IP address in log file format
         _logger = pageLogger ?? throw new ArgumentNullException(nameof(pageLogger));
-        _trafficRecordQueue = pageTrafficRecordQueue ?? throw new ArgumentNullException(nameof(pageTrafficRecordQueue));
         _pageContext = context ?? throw new ArgumentNullException(nameof(context));
         string cfIp = _pageContext.Request.Headers["CF-Connecting-IP"].ToString();
 
@@ -74,7 +72,7 @@ public sealed class PageTrafficRecorder
 
 
         // Record further to database collection
-        bool flowControl = TrafficRecordFlow.QueuePageContextRecord(_pageContext ?? throw new InvalidOperationException(), _trafficRecordQueue, ipAddrHsh);
+        bool flowControl = TrafficRecordFlow.QueuePageContextRecord(_pageContext ?? throw new InvalidOperationException(), ipAddrHsh);
         if (!flowControl)
         {
             pageLogger.LogError($"{thisPage} failed to record page context.");

@@ -31,9 +31,9 @@ namespace TrafficRecord.Domain
             return TrafficRecordFlow.CreateLogFilePath();
         }
 
-        public static bool QueuePageContextRecord(HttpContext context, TrafficRecordQueue trafficRecordQueue, string ipAddrHsh)
+        public static bool QueuePageContextRecord(HttpContext context, string ipAddrHsh)
         {
-            return trafficRecordQueue.QueuePageRequest(
+            return TrafficRecordQueue.QueuePageRequest(
                                         context,
                             ipAddrHsh, context.Request.Headers["User-Agent"].ToString());
         }

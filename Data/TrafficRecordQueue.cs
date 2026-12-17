@@ -10,7 +10,7 @@ namespace TrafficRecord.Data
 {
     public class TrafficRecordQueue
     {
-        private static System.Collections.Concurrent.ConcurrentQueue<IpUserAgent> _additionsQueue = new();
+        private static System.Collections.Concurrent.ConcurrentQueue<UserContextValues> _additionsQueue = new();
 
         private static volatile bool _running = true;
 
@@ -28,23 +28,25 @@ namespace TrafficRecord.Data
 
         private string SiteName { get; set; } = "www.randomwebbits.com";
 
-        public bool QueuePageRequest(HttpContext context, string ipAddressHash, string browsersUserAgent)
+        public static bool QueuePageRequest(HttpContext context, string ipAddressHash, string browsersUserAgent)
         {
-            IpUserAgent agent = new()
+            UserContextValues items = new()
             {
                 IpAddressHash = ipAddressHash,
                 BrowsersUserAgent = browsersUserAgent,
                 Endpoint = context.Request.PathBase.HasValue ? context.Request.PathBase.Value : context.Request.Path.Value,
-                UriQuery = context.Request.QueryString.HasValue ? context.Request.QueryString.Value : ""
+                UriQuery = context.Request.QueryString.HasValue ? context.Request.QueryString.Value : "",
+                ConnectionId = context.Connection.Id,
+                SiteDomain = context.Request.Host.Host,
             };
 
-            _additionsQueue.Enqueue(agent);
+            _additionsQueue.Enqueue(items);
             return true;
         }
 
         private void DrainRecordQueue()
         {
-            IpUserAgent? record;
+            UserContextValues? record;
             while (_additionsQueue.TryDequeue(result: out record))
                 if (record is not null)
                     PersistQueuedRecord(record).GetAwaiter();
@@ -54,16 +56,18 @@ namespace TrafficRecord.Data
         {
             public string PathBase { get; set; }
             public string QueryString { get; set; }
+            public string ConnectionId { get; set; }
         }
 
-        private async Task<bool> PersistQueuedRecord(IpUserAgent addition)
+        private async Task<bool> PersistQueuedRecord(UserContextValues addition)
         {
             string ipAddrHsh = addition.IpAddressHash;
             string browsersUserAgent = addition.BrowsersUserAgent;
             ContextRequestRecord contextRequestRecord = new ContextRequestRecord
                                                         {
                                                                 PathBase = addition.Endpoint,
-                                                                QueryString = addition.UriQuery
+                                                                QueryString = addition.UriQuery,
+                                                                ConnectionId = addition.ConnectionId
                                                         };
 
             using (var context = new UserDataContext())
@@ -87,7 +91,6 @@ namespace TrafficRecord.Data
             }
 
             return true;
-            
         }
 
         private async Task<EntityEntry> AddOrUpdateAccessRecord(ContextRequestRecord contextRequestRecord, UserDataContext context, User_Agent userAgent, Anonymous_User anonymousUser)
@@ -110,7 +113,8 @@ namespace TrafficRecord.Data
                     UserAgentId = userAgent.AgentId,
                     Site = SiteName,
                     URI = contextRequestRecord.PathBase,
-                    UriQuery = contextRequestRecord.QueryString
+                    UriQuery = contextRequestRecord.QueryString,
+                    ConnectionId = contextRequestRecord.ConnectionId
                 };
                 accessRecordEntity = context.Access_Record.Add(workingAccessRecord);
                 _logger.LogInformation($"INFO: Object created new. AnonymousUserId:{workingAccessRecord.AnonymousUserId}, UserAgentId:{userAgent.AgentId}. DateTime: {DateTime.Now.ToShortDateString()}_{DateTime.Now.ToShortTimeString()}.");
@@ -123,6 +127,7 @@ namespace TrafficRecord.Data
                 workingAccessRecord.LastAccessed = timeStamp; //updates the time
                 workingAccessRecord.URI = contextRequestRecord.PathBase; //updates the uri as the most recent
                 workingAccessRecord.UriQuery = contextRequestRecord.QueryString;
+                workingAccessRecord.ConnectionId = contextRequestRecord.ConnectionId;
                 workingAccessRecord.Site = SiteName;
 
                 if (workingAccessRecord.LastAccessed is null)
@@ -258,13 +263,14 @@ namespace TrafficRecord.Data
             throw new MissingMethodException("Refactor and use 'QueuePageRequest()'");
         }
 
-        record IpUserAgent
+        record UserContextValues
         {
             public string IpAddressHash { get; init; } = string.Empty;
             public string BrowsersUserAgent { get; init; } = string.Empty;
             public DateTime Time { get; init; }
             public string Endpoint { get; init; } = string.Empty;
             public string UriQuery { get; init; } = string.Empty;
+            public string ConnectionId { get; init; } = string.Empty;
             public string SiteDomain { get; init; } = string.Empty;
         }
     };
