@@ -1,6 +1,7 @@
 ﻿//--Copyright (c) 2026 Robert A. Howell
 
 using System.Data;
+using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.Extensions.Logging;
 using TrafficRecord.Models;
@@ -27,13 +28,14 @@ namespace TrafficRecord.Data
 
         private string SiteName { get; set; } = "www.randomwebbits.com";
 
-        public bool QueuePageRequest(string endpoint, string ipAddressHash, string browsersUserAgent)
+        public bool QueuePageRequest(HttpContext context, string ipAddressHash, string browsersUserAgent)
         {
             IpUserAgent agent = new()
             {
                 IpAddressHash = ipAddressHash,
                 BrowsersUserAgent = browsersUserAgent,
-                Endpoint = endpoint
+                Endpoint = context.Request.PathBase.HasValue ? context.Request.PathBase.Value : context.Request.Path.Value,
+                UriQuery = context.Request.QueryString.HasValue ? context.Request.QueryString.Value : ""
             };
 
             _additionsQueue.Enqueue(agent);
@@ -48,11 +50,21 @@ namespace TrafficRecord.Data
                     PersistQueuedRecord(record).GetAwaiter();
         }
 
+        internal record ContextRequestRecord
+        {
+            public string PathBase { get; set; }
+            public string QueryString { get; set; }
+        }
+
         private async Task<bool> PersistQueuedRecord(IpUserAgent addition)
         {
             string ipAddrHsh = addition.IpAddressHash;
             string browsersUserAgent = addition.BrowsersUserAgent;
-            string endpoint = addition.Endpoint;
+            ContextRequestRecord contextRequestRecord = new ContextRequestRecord
+                                                        {
+                                                                PathBase = addition.Endpoint,
+                                                                QueryString = addition.UriQuery
+                                                        };
 
             using (var context = new UserDataContext())
             {
@@ -68,22 +80,23 @@ namespace TrafficRecord.Data
                 anonymousUser = await AddOrUpdateAnonymousUser(ipAddrHsh, context, userAgentRecord);
                 var anonymousUserRecord = (Anonymous_User)anonymousUser.Entity;
 
-                _ = await AddOrUpdateAccessRecord(endpoint, context, userAgentRecord, anonymousUserRecord);
+                _ = await AddOrUpdateAccessRecord(contextRequestRecord, context, userAgentRecord, anonymousUserRecord);
 
                 await context.SaveChangesAsync();
                 //await context.DisposeAsync(); // TODO: needed? to adjust azure's active connection count
             }
 
             return true;
+            
         }
 
-        private async Task<EntityEntry> AddOrUpdateAccessRecord(string endpoint, UserDataContext context, User_Agent userAgent, Anonymous_User anonymousUser)
+        private async Task<EntityEntry> AddOrUpdateAccessRecord(ContextRequestRecord contextRequestRecord, UserDataContext context, User_Agent userAgent, Anonymous_User anonymousUser)
         {
             EntityEntry accessRecordEntity;
             DateTime timeStamp = DateTime.Now;
 
             if(anonymousUser.AnonymousUserId == 0)
-                _logger.LogInformation($"INFO: AnonymousUserId with 0 details: AnonymousUserId:{anonymousUser.AnonymousUserId} AgentId:{userAgent.AgentId}. endpoint:{endpoint}. context: {context.ContextId}");
+                _logger.LogInformation($"INFO: AnonymousUserId with 0 details: AnonymousUserId:{anonymousUser.AnonymousUserId} AgentId:{userAgent.AgentId}. endpoint:{contextRequestRecord.PathBase}. context: {context.ContextId}");
 
             Access_Record? workingAccessRecord = await context.Access_Record.FindAsync(anonymousUser.AnonymousUserId, userAgent.AgentId);
             if (workingAccessRecord == null)
@@ -96,7 +109,8 @@ namespace TrafficRecord.Data
                     AnonymousUserId = anonymousUser.AnonymousUserId,
                     UserAgentId = userAgent.AgentId,
                     Site = SiteName,
-                    URI = endpoint
+                    URI = contextRequestRecord.PathBase,
+                    UriQuery = contextRequestRecord.QueryString
                 };
                 accessRecordEntity = context.Access_Record.Add(workingAccessRecord);
                 _logger.LogInformation($"INFO: Object created new. AnonymousUserId:{workingAccessRecord.AnonymousUserId}, UserAgentId:{userAgent.AgentId}. DateTime: {DateTime.Now.ToShortDateString()}_{DateTime.Now.ToShortTimeString()}.");
@@ -107,7 +121,8 @@ namespace TrafficRecord.Data
                 _logger.LogInformation($"INFO: Object found: AnonymousUserId:{workingAccessRecord.AnonymousUserId}, UserAgentId:{userAgent.AgentId}.");
 
                 workingAccessRecord.LastAccessed = timeStamp; //updates the time
-                workingAccessRecord.URI = endpoint; //updates the uri as the most recent
+                workingAccessRecord.URI = contextRequestRecord.PathBase; //updates the uri as the most recent
+                workingAccessRecord.UriQuery = contextRequestRecord.QueryString;
                 workingAccessRecord.Site = SiteName;
 
                 if (workingAccessRecord.LastAccessed is null)
@@ -249,6 +264,7 @@ namespace TrafficRecord.Data
             public string BrowsersUserAgent { get; init; } = string.Empty;
             public DateTime Time { get; init; }
             public string Endpoint { get; init; } = string.Empty;
+            public string UriQuery { get; init; } = string.Empty;
             public string SiteDomain { get; init; } = string.Empty;
         }
     };

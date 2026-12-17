@@ -54,7 +54,6 @@ namespace TrafficRecord.Data
                 Console.WriteLine($"DatabaseContext encountered an error: {e.Message}\n{e.StackTrace}");
             }
 
-
             ILogger<TrafficRecordQueue> CreateRecordLogger()
             {
                 return LoggerFactory.Create(logger =>

@@ -34,7 +34,7 @@ namespace TrafficRecord.Domain
         public static bool QueuePageContextRecord(HttpContext context, TrafficRecordQueue trafficRecordQueue, string ipAddrHsh)
         {
             return trafficRecordQueue.QueuePageRequest(
-                            context.Request.PathBase.HasValue ? context.Request.PathBase.Value : context.Request.Path.Value,
+                                        context,
                             ipAddrHsh, context.Request.Headers["User-Agent"].ToString());
         }
     }
