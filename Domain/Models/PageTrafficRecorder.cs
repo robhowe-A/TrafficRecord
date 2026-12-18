@@ -20,7 +20,7 @@ public sealed class PageTrafficRecorder
         PageTrafficLogging(thisPage, pageLogger, context);
     }
 
-    public PageTrafficRecorder(PageModel thisPage, ILogger<PageModel> pageLogger, TrafficRecordQueue pageTrafficRecordQueue, HttpContext context)
+    public PageTrafficRecorder(PageModel thisPage, ILogger<PageModel> pageLogger, HttpContext context)
     {
         PageTrafficLogging(thisPage.ToString() ?? throw new ArgumentNullException(nameof(thisPage)), pageLogger, context);
     }
