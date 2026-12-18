@@ -44,7 +44,18 @@ namespace TrafficRecord.Data
             UserContextValues? record;
             while (_additionsQueue.TryDequeue(result: out record))
                 if (record is not null)
-                    new TrafficRecordPersister(_logger).PersistQueuedRecord(record).GetAwaiter();
+                    try
+                    {
+                        var isRecordPersisted = new TrafficRecordPersister(_logger).PersistQueuedRecord(record).GetAwaiter();
+                        if(isRecordPersisted.GetResult() == false) {
+                            _logger.LogError("Error persisting traffic record.");
+                        }
+                    }
+                    catch (Exception exception)
+                    {
+                        //_logger.LogError(exception, "Error persisting traffic record: {0}\n{1}", exception.Message, exception.StackTrace);
+                        _logger.LogError(exception, "Error attempting traffic record persisting.");
+                    }
         }
 
         internal record ContextRequestRecord

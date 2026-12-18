@@ -24,6 +24,7 @@ namespace TrafficRecord.Data
         public DbSet<User_Agent> User_Agent { get; set; }
         public DbSet<Anonymous_User> Anonymous_User { get; set; }
         public DbSet<Access_Record> Access_Record { get; set; }
+        public DbSet<Access_Record_Transaction> Access_Record_Transaction { get; set; }
 
         public static void StartDatabaseRecordingThread(string siteName)
         {
@@ -133,6 +134,9 @@ namespace TrafficRecord.Data
             modelBuilder.Entity<Access_Record>().Property(e => e.LastAccessed);
             modelBuilder.Entity<Access_Record>().Property(e => e.AnonymousUserId);
             modelBuilder.Entity<Access_Record>().Property(e => e.UserAgentId);
+
+            modelBuilder.Entity<Access_Record_Transaction>()
+                .HasKey(e => new { e.TransactionId });
         }
 
         [Obsolete("Refactor and use 'StartDatabaseRecordingThread()' per commit ee99568...'")]

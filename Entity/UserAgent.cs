@@ -36,5 +36,22 @@ namespace TrafficRecord.Models
         public string? UriQuery { get; set; }
         [Column("Connection.Id")]
         public string? ConnectionId { get; set; }
+        public DateTime LastModified { get; set; }
+    };
+
+    [Table("Access_Record_Transaction")]
+    public class Access_Record_Transaction
+    {
+        public Guid TransactionId { get; set; }
+        public int AnonymousUserId { get; set; }
+        public int UserAgentId { get; set; }
+
+        public DateTime? LastAccessed { get; set; } = DateTime.Now;
+        public string? Site { get; set; }
+        public string? URI { get; set; }
+        public string? UriQuery { get; set; }
+        [Column("Connection.Id")]
+        public string? ConnectionId { get; set; }
+        public DateTime LastModified { get; set; }
     };
 }

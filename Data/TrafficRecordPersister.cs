@@ -30,6 +30,7 @@ public class TrafficRecordPersister
             {
                 EntityEntry userAgent;
                 EntityEntry anonymousUser;
+                EntityEntry accessRecord;
                 SiteName = UserDataContext.SiteName;
 
                 if (!CanConnectToDatabase(ipAddrHsh, context)) return false;
@@ -40,7 +41,24 @@ public class TrafficRecordPersister
                 anonymousUser = await AddOrUpdateAnonymousUser(ipAddrHsh, context, userAgentRecord);
                 var anonymousUserRecord = (Anonymous_User)anonymousUser.Entity;
 
-                _ = await AddOrUpdateAccessRecord(contextRequestRecord, context, userAgentRecord, anonymousUserRecord);
+                accessRecord = await AddOrUpdateAccessRecord(contextRequestRecord, context, userAgentRecord, anonymousUserRecord);
+                var accessRecordRecord = (Access_Record)accessRecord.Entity;
+
+                var accessRecordTransactionRecord = new Access_Record_Transaction()
+                                                    {
+                                                            TransactionId = Guid.NewGuid(),
+                                                            AnonymousUserId = accessRecordRecord.AnonymousUserId,
+                                                            UserAgentId = accessRecordRecord.UserAgentId,
+                                                            LastAccessed = accessRecordRecord.LastAccessed,
+                                                            Site = accessRecordRecord.Site,
+                                                            URI = accessRecordRecord.URI,
+                                                            UriQuery = accessRecordRecord.UriQuery,
+                                                            ConnectionId = accessRecordRecord.ConnectionId,
+                                                            LastModified = accessRecordRecord.LastModified
+                                                    };
+
+
+                _ = await AddAccessRecordTransaction(accessRecordTransactionRecord, context);
 
                 await context.SaveChangesAsync();
                 //await context.DisposeAsync(); // TODO: needed? to adjust azure's active connection count
@@ -49,6 +67,19 @@ public class TrafficRecordPersister
             return true;
         }
 
+        private async Task<EntityEntry> AddAccessRecordTransaction(Access_Record_Transaction accessRecord, UserDataContext context)
+        {
+            EntityEntry accessRecordEntity;
+            DateTime timeStamp = DateTime.Now;
+
+            accessRecord.LastModified = timeStamp;
+
+            accessRecordEntity = await context.Access_Record_Transaction.AddAsync(accessRecord);
+            _logger.LogInformation($"INFO: Access record transaction added to tracking. AnonymousUserId:{accessRecord.AnonymousUserId}, UserAgentId:{accessRecord.UserAgentId}. DateTime: {DateTime.Now.ToShortDateString()}_{DateTime.Now.ToShortTimeString()}.");
+            await context.SaveChangesAsync();
+
+            return accessRecordEntity;
+        }
         private async Task<EntityEntry> AddOrUpdateAccessRecord(TrafficRecordQueue.ContextRequestRecord contextRequestRecord, UserDataContext context, User_Agent userAgent, Anonymous_User anonymousUser)
         {
             EntityEntry accessRecordEntity;
@@ -70,7 +101,8 @@ public class TrafficRecordPersister
                     Site = SiteName,
                     URI = contextRequestRecord.PathBase,
                     UriQuery = contextRequestRecord.QueryString,
-                    ConnectionId = contextRequestRecord.ConnectionId
+                    ConnectionId = contextRequestRecord.ConnectionId,
+                    LastModified = timeStamp
                 };
                 accessRecordEntity = context.Access_Record.Add(workingAccessRecord);
                 _logger.LogInformation($"INFO: Object created new. AnonymousUserId:{workingAccessRecord.AnonymousUserId}, UserAgentId:{userAgent.AgentId}. DateTime: {DateTime.Now.ToShortDateString()}_{DateTime.Now.ToShortTimeString()}.");
@@ -85,6 +117,7 @@ public class TrafficRecordPersister
                 workingAccessRecord.UriQuery = contextRequestRecord.QueryString;
                 workingAccessRecord.ConnectionId = contextRequestRecord.ConnectionId;
                 workingAccessRecord.Site = SiteName;
+                workingAccessRecord.LastModified = timeStamp;
 
                 if (workingAccessRecord.LastAccessed is null)
                     workingAccessRecord.LastAccessed = DateTime.Today;
