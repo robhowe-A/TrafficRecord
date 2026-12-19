@@ -29,7 +29,8 @@ namespace TrafficRecord.Models
     {
         public int AnonymousUserId { get; set; }
         public int UserAgentId { get; set; }
-
+        
+        public Guid? TransactionId { get; set; } = Guid.NewGuid();
         public DateTime? LastAccessed { get; set; } = DateTime.Now;
         public string? Site { get; set; }
         public string? URI { get; set; }

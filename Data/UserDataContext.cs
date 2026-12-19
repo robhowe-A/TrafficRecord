@@ -82,7 +82,13 @@ namespace TrafficRecord.Data
             //optionsBuilder.UseEnvironmentContext();
             //NO: RWBDotnetTypeScript.Extensions.ProjectExtensions.optionsBuilder.UseEnvironmentContext();
             //NO: optionsBuilder.UseMySQL(ProjectConfigurationBuilder.GetDebugConnectionString(nameof(ProjectEnvironment.DEBUG)));
+#if RELEASE
+            Console.WriteLine("Production (Release) environment chosen.");
+            optionsBuilder.UseMySQL(GetEnvironmentVariables(nameof(ProjectEnvironment.Production)));
+#else
+            Console.WriteLine("Other environment chosen.");
             optionsBuilder.UseMySQL(GetEnvironmentVariables(nameof(ProjectEnvironment.Debug)));
+#endif
         }
 
         private static string GetEnvironmentVariables(string environment)
@@ -93,19 +99,23 @@ namespace TrafficRecord.Data
             {
                 case nameof(ProjectEnvironment.Debug):
                     iConfig = new ConfigurationBuilder().AddEnvironmentVariables().AddUserSecrets(System.Reflection.Assembly.GetExecutingAssembly()).Build();
-
+                    Console.WriteLine("Debug environment variables loaded.");
                     break;
                 case nameof(ProjectEnvironment.Production):
                     iConfig = new ConfigurationBuilder().AddEnvironmentVariables().Build();
-
+                    Console.WriteLine("Production environment variable configuration initialized.");
                     break;
                 default:
                     throw new PlatformNotSupportedException();
             }
 
-            return iConfig.GetConnectionString("AZURE_MYSQL_CONNECTIONSTRING")
-                ??
-                throw new NullReferenceException("A connection string is null or missing.");
+            string? connectionString = iConfig.GetConnectionString("AZURE_MYSQL_CONNECTIONSTRING");
+            if (string.IsNullOrWhiteSpace(connectionString))
+                connectionString = iConfig["AZURE_MYSQL_CONNECTIONSTRING"];
+
+            return !string.IsNullOrWhiteSpace(connectionString)
+                ? connectionString
+                : throw new InvalidOperationException("The traffic recording connection string is missing. Set ConnectionStrings__AZURE_MYSQL_CONNECTIONSTRING or AZURE_MYSQL_CONNECTIONSTRING in the application process environment.");
         }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)

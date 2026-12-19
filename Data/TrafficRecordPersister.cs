@@ -31,6 +31,8 @@ public class TrafficRecordPersister
                 EntityEntry userAgent;
                 EntityEntry anonymousUser;
                 EntityEntry accessRecord;
+                Guid transactionId = Guid.NewGuid();
+
                 SiteName = UserDataContext.SiteName;
 
                 if (!CanConnectToDatabase(ipAddrHsh, context)) return false;
@@ -41,12 +43,12 @@ public class TrafficRecordPersister
                 anonymousUser = await AddOrUpdateAnonymousUser(ipAddrHsh, context, userAgentRecord);
                 var anonymousUserRecord = (Anonymous_User)anonymousUser.Entity;
 
-                accessRecord = await AddOrUpdateAccessRecord(contextRequestRecord, context, userAgentRecord, anonymousUserRecord);
+                accessRecord = await AddOrUpdateAccessRecord(transactionId, contextRequestRecord, context, userAgentRecord, anonymousUserRecord);
                 var accessRecordRecord = (Access_Record)accessRecord.Entity;
 
                 var accessRecordTransactionRecord = new Access_Record_Transaction()
                                                     {
-                                                            TransactionId = Guid.NewGuid(),
+                                                            TransactionId = transactionId,
                                                             AnonymousUserId = accessRecordRecord.AnonymousUserId,
                                                             UserAgentId = accessRecordRecord.UserAgentId,
                                                             LastAccessed = accessRecordRecord.LastAccessed,
@@ -80,7 +82,7 @@ public class TrafficRecordPersister
 
             return accessRecordEntity;
         }
-        private async Task<EntityEntry> AddOrUpdateAccessRecord(TrafficRecordQueue.ContextRequestRecord contextRequestRecord, UserDataContext context, User_Agent userAgent, Anonymous_User anonymousUser)
+        private async Task<EntityEntry> AddOrUpdateAccessRecord(Guid transactionId, TrafficRecordQueue.ContextRequestRecord contextRequestRecord, UserDataContext context, User_Agent userAgent, Anonymous_User anonymousUser)
         {
             EntityEntry accessRecordEntity;
             DateTime timeStamp = DateTime.Now;
@@ -102,7 +104,8 @@ public class TrafficRecordPersister
                     URI = contextRequestRecord.PathBase,
                     UriQuery = contextRequestRecord.QueryString,
                     ConnectionId = contextRequestRecord.ConnectionId,
-                    LastModified = timeStamp
+                    LastModified = timeStamp,
+                    TransactionId = transactionId
                 };
                 accessRecordEntity = context.Access_Record.Add(workingAccessRecord);
                 _logger.LogInformation($"INFO: Object created new. AnonymousUserId:{workingAccessRecord.AnonymousUserId}, UserAgentId:{userAgent.AgentId}. DateTime: {DateTime.Now.ToShortDateString()}_{DateTime.Now.ToShortTimeString()}.");
@@ -118,6 +121,7 @@ public class TrafficRecordPersister
                 workingAccessRecord.ConnectionId = contextRequestRecord.ConnectionId;
                 workingAccessRecord.Site = SiteName;
                 workingAccessRecord.LastModified = timeStamp;
+                workingAccessRecord.TransactionId = transactionId;
 
                 if (workingAccessRecord.LastAccessed is null)
                     workingAccessRecord.LastAccessed = DateTime.Today;
