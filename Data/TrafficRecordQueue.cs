@@ -12,16 +12,26 @@ namespace TrafficRecord.Data
         private static volatile bool _running = true;
 
         private readonly ILogger _logger;
+        private readonly TrafficRecordPersister _persister;
 
         public TrafficRecordQueue(ILogger logger)
         {
             _logger = logger;
+            _persister = new TrafficRecordPersister(_logger);
         }
 
-        public TrafficRecordQueue(ILogger<TrafficRecordQueue> logger)
+        public TrafficRecordQueue(ILogger<TrafficRecordQueue> logger) :
+                this(logger, new TrafficRecordPersister(logger))
         {
             _logger = logger;
         }
+
+        public TrafficRecordQueue(ILogger logger, TrafficRecordPersister persister)
+        {
+            _logger = logger;
+            _persister = persister ?? new TrafficRecordPersister(_logger);
+        }
+
 
         public static bool QueuePageRequest(HttpContext context, string ipAddressHash, string browsersUserAgent)
         {
@@ -46,7 +56,7 @@ namespace TrafficRecord.Data
                 if (record is not null)
                     try
                     {
-                        var isRecordPersisted = new TrafficRecordPersister(_logger).PersistQueuedRecord(record).GetAwaiter();
+                        var isRecordPersisted = _persister.PersistQueuedRecord(record).GetAwaiter();
                         if(isRecordPersisted.GetResult() == false) {
                             _logger.LogError("Error persisting traffic record.");
                         }
@@ -60,9 +70,9 @@ namespace TrafficRecord.Data
 
         internal record ContextRequestRecord
         {
-            public string PathBase { get; set; }
-            public string QueryString { get; set; }
-            public string ConnectionId { get; set; }
+            public string PathBase { get; set; } = string.Empty;
+            public string QueryString { get; set; } = string.Empty;
+            public string ConnectionId { get; set; } = string.Empty;
         }
 
         public static void SignalApplicationStopping()
@@ -79,6 +89,7 @@ namespace TrafficRecord.Data
                 Thread.Sleep(40);
             }
 
+            DrainRecordQueue();
             _logger.LogCritical("Database thread closing;");
         }
 

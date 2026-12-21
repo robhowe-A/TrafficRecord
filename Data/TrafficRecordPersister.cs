@@ -153,9 +153,12 @@ public class TrafficRecordPersister
 
                 await context.SaveChangesAsync();
                 anonymousUser = FindAnonymousUserByIpAddressHash(ipAddrHsh, ref context);
-                _logger.LogInformation($"INFO: Anonymous user found after the entry saved. AnonymousUserId: {anonymousUser.AnonymousUserId}, AgentId: {userAgent.AgentId}. DateTime: {DateTime.Now.ToShortDateString()}_{DateTime.Now.ToShortTimeString()}.");
                 anonymousUserEntity = AttachAnonymousUser(ref context, anonymousUser);
-                _logger.LogInformation($"INFO: Anonymous user found after the entry saved. AnonymousUserId: {anonymousUserEntity.CurrentValues.TryGetValue("AnonymousUserId", out int anonymousUserId)}, AgentId: {userAgent.AgentId}. DateTime: {DateTime.Now.ToShortDateString()}_{DateTime.Now.ToShortTimeString()}.");
+                if(anonymousUserEntity.CurrentValues.TryGetValue("AnonymousUserId", out int anonymousUserId))
+                {
+                    _logger.LogInformation($"INFO: Anonymous user found after the entry saved. AnonymousUserId: {anonymousUserId}, AgentId: {userAgent.AgentId}. DateTime: {DateTime.Now.ToShortDateString()}_{DateTime.Now.ToShortTimeString()}.");
+                }
+                _logger.LogInformation($"INFO: Anonymous user not a current value. AnonymousUserId: {anonymousUser.AnonymousUserId}, AgentId: {userAgent.AgentId}. DateTime: {DateTime.Now.ToShortDateString()}_{DateTime.Now.ToShortTimeString()}.");
             }
             else
             {
@@ -170,9 +173,9 @@ public class TrafficRecordPersister
 
             return anonymousUserEntity;
 
-            static Anonymous_User? FindAnonymousUserByIpAddressHash(string ipAddrHsh, ref UserDataContext context)
+            static Anonymous_User FindAnonymousUserByIpAddressHash(string ipAddrHsh, ref UserDataContext context)
             {
-                return context.Anonymous_User.FirstOrDefault(e => e.IpAddrHash == ipAddrHsh);
+                return context.Anonymous_User.First(e => e.IpAddrHash == ipAddrHsh);
             }
 
             static EntityEntry AttachAnonymousUser(ref UserDataContext context, Anonymous_User anonymousUser)
