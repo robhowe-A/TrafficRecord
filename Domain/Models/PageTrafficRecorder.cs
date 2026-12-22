@@ -18,10 +18,10 @@ public sealed class PageTrafficRecorder
                                     HttpContext context)
     {
         ArgumentNullException.ThrowIfNull(thisPage);
+        _pageContext = context ?? throw new ArgumentNullException(nameof(context));
 
         _ip = ResoloveIpAddress();
         _logger = pageLogger ?? throw new ArgumentNullException(nameof(pageLogger));
-        _pageContext = context ?? throw new ArgumentNullException(nameof(context));
 
         PageTrafficLogging(thisPage, context);
     }
@@ -29,10 +29,10 @@ public sealed class PageTrafficRecorder
     public PageTrafficRecorder(PageModel thisPage, ILogger<PageModel> pageLogger, HttpContext context)
     {
         ArgumentNullException.ThrowIfNull(thisPage);
+        _pageContext = context ?? throw new ArgumentNullException(nameof(context));
 
         _ip = ResoloveIpAddress();
         _logger = pageLogger ?? throw new ArgumentNullException(nameof(pageLogger));
-        _pageContext = context ?? throw new ArgumentNullException(nameof(context));
 
         PageTrafficLogging(thisPage.ToString() ?? throw new ArgumentNullException(nameof(thisPage)), context);
     }
@@ -87,9 +87,14 @@ public sealed class PageTrafficRecorder
 
     private IPAddress ResoloveIpAddress()
     {
-        string cfIp = _pageContext.Request.Headers["CF-Connecting-IP"].ToString();
+        string cfConnectingIp = string.Empty;
 
-        if (!string.IsNullOrWhiteSpace(cfIp) && IPAddress.TryParse(cfIp.Trim(), out var parsedIp))
+        if (_pageContext.Request.Headers.ContainsKey("CF-Connecting-IP"))
+        {
+            cfConnectingIp = _pageContext.Request.Headers["CF-Connecting-IP"].ToString();
+        }
+
+        if (!string.IsNullOrWhiteSpace(cfConnectingIp) && IPAddress.TryParse(cfConnectingIp.Trim(), out var parsedIp))
         {
             return parsedIp;
         }
