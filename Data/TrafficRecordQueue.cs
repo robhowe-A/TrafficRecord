@@ -1,6 +1,7 @@
 ﻿//--Copyright (c) 2026 Robert A. Howell
 
 using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
 namespace TrafficRecord.Data
@@ -30,6 +31,14 @@ namespace TrafficRecord.Data
         {
             _logger = logger;
             _persister = persister ?? new TrafficRecordPersister(_logger);
+        }
+
+        public TrafficRecordQueue(
+                ILogger<TrafficRecordQueue> logger,
+                IDbContextFactory<UserDataContext> contextFactory)
+        {
+            _logger = logger;
+            _persister = new TrafficRecordPersister(_logger, contextFactory);
         }
 
 

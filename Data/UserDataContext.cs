@@ -4,6 +4,7 @@ using System.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using TrafficRecord.Models;
 
@@ -11,6 +12,15 @@ namespace TrafficRecord.Data
 {
     public class UserDataContext : DbContext
     {
+        public UserDataContext()
+        {
+        }
+
+        public UserDataContext(DbContextOptions<UserDataContext> options)
+                : base(options)
+        {
+        }
+
         private enum ProjectEnvironment
         {
             Debug,
@@ -35,20 +45,28 @@ namespace TrafficRecord.Data
 
             try
             {
-                Thread userDataThread = new Thread(new ThreadStart(new TrafficRecordQueue(CreateRecordLogger()).RunRecordQueueLoop));
-
-                //UserDataThread.SetApartmentState(ApartmentState.STA); //Confirmed, Linux with error.
+                Thread userDataThread = new Thread(new ThreadStart(RunDatabaseThread));
 
                 userDataThread.Priority = ThreadPriority.Normal;
                 userDataThread.IsBackground = true;
                 userDataThread.Name = "DatabaseContext";
-
                 userDataThread.Start();
+
                 Console.WriteLine($"IsPrivilegedProcess: {Environment.IsPrivilegedProcess}");
                 Console.WriteLine($"ProcessId: {Environment.ProcessId}");
                 Console.WriteLine($"Is64BitProcess: {Environment.Is64BitProcess}");
                 Console.WriteLine($"New database thread started: {userDataThread.Name} with ManagedThreadId {userDataThread.ManagedThreadId}");
 
+                void RunDatabaseThread()
+                {
+                    using var serviceProvider = BuildDatabaseServices();
+
+                    IDbContextFactory<UserDataContext> contextFactory =
+                        serviceProvider.GetRequiredService<IDbContextFactory<UserDataContext>>();
+
+                    var trafficRecordQueue = new TrafficRecordQueue(CreateRecordLogger(), contextFactory);
+                    trafficRecordQueue.RunRecordQueueLoop();
+                }
             }
             catch (Exception e)
             {
@@ -64,31 +82,47 @@ namespace TrafficRecord.Data
                     logger.AddDebug();
                 }).CreateLogger<TrafficRecordQueue>();
             }
+
+            static ServiceProvider BuildDatabaseServices()
+            {
+                var services = new ServiceCollection();
+
+                services.AddPooledDbContextFactory<UserDataContext>(
+                    ConfigureOptions,
+                    poolSize: 16);
+
+                return services.BuildServiceProvider();
+            }
+        }
+
+
+        private static void ConfigureOptions(DbContextOptionsBuilder optionsBuilder)
+        {
+            Console.WriteLine("{0} environment chosen.", nameof(ProjectEnvironment.Debug));
+            optionsBuilder
+                   .ConfigureWarnings(warnings =>
+                                      {
+                                          warnings.Log(
+                                                       (RelationalEventId.ConnectionOpened, LogLevel.Information),
+                                                       (RelationalEventId.ConnectionClosed, LogLevel.Information));
+                                          warnings.Throw(RelationalEventId.MultipleCollectionIncludeWarning);
+                                      })
+                   .LogTo(Console.WriteLine, LogLevel.Information,
+                          DbContextLoggerOptions.DefaultWithLocalTime | DbContextLoggerOptions.SingleLine)
+                   .EnableDetailedErrors()
+#if RELEASE
+                   .UseMySQL(GetEnvironmentVariables(nameof(ProjectEnvironment.Production)));
+#else
+                   .UseMySQL(GetEnvironmentVariables(nameof(ProjectEnvironment.Debug)));
+#endif
         }
 
         protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
         {
-            optionsBuilder.ConfigureWarnings(warnings => {
-                warnings.Log(
-                    (RelationalEventId.ConnectionOpened, LogLevel.Information),
-                    (RelationalEventId.ConnectionClosed, LogLevel.Information));
-                warnings.Throw(RelationalEventId.MultipleCollectionIncludeWarning);
-                })
-            .LogTo(Console.WriteLine, LogLevel.Information, 
-            DbContextLoggerOptions.DefaultWithLocalTime | DbContextLoggerOptions.SingleLine)
-            .EnableDetailedErrors();
-
-
-            //optionsBuilder.UseEnvironmentContext();
-            //NO: RWBDotnetTypeScript.Extensions.ProjectExtensions.optionsBuilder.UseEnvironmentContext();
-            //NO: optionsBuilder.UseMySQL(ProjectConfigurationBuilder.GetDebugConnectionString(nameof(ProjectEnvironment.DEBUG)));
-#if RELEASE
-            Console.WriteLine("Production (Release) environment chosen.");
-            optionsBuilder.UseMySQL(GetEnvironmentVariables(nameof(ProjectEnvironment.Production)));
-#else
-            Console.WriteLine("Other environment chosen.");
-            optionsBuilder.UseMySQL(GetEnvironmentVariables(nameof(ProjectEnvironment.Debug)));
-#endif
+            if (!optionsBuilder.IsConfigured)
+            {
+                ConfigureOptions(optionsBuilder);
+            }
         }
 
         private static string GetEnvironmentVariables(string environment)
